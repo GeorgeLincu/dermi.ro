@@ -31,6 +31,19 @@ async function main() {
     .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
   const tag = (xml, t) => decode(xml.match(new RegExp(`<${t}>([\\s\\S]*?)</${t}>`))?.[1] ?? '');
 
+  // Check Brevo access first, every month — even when there is nothing to send — so a missing key or a
+  // blocked key shows up on the 1st, not in the first month with new articles.
+  const KEY = process.env.BREVO_API_KEY;
+  if (!dryRun) {
+    if (!KEY) throw new Error('BREVO_API_KEY is not set. Add it as a REPOSITORY secret (Settings → Secrets and variables → Actions → Repository secrets), not as an Environment secret.');
+    const acc = await fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': KEY, Accept: 'application/json' } });
+    if (!acc.ok) {
+      const e = await acc.json().catch(() => ({}));
+      const hint = /IP address/i.test(e.message ?? '') ? ' — Brevo → Settings → Security → Authorised IPs: blocking must be deactivated for API keys.' : '';
+      throw new Error(`Brevo rejected the API key: HTTP ${acc.status} ${e.code ?? ''} ${e.message ?? ''}${hint}`);
+    }
+  }
+
   const res = await fetch(`${SITE}/rss.xml`, { headers: { 'User-Agent': 'dermi-newsletter-draft/1.0' } });
   if (!res.ok) throw new Error(`RSS: HTTP ${res.status}`);
   const items = [...(await res.text()).matchAll(/<item>([\s\S]*?)<\/item>/g)].map(m => ({
@@ -63,8 +76,6 @@ async function main() {
     return;
   }
 
-  const KEY = process.env.BREVO_API_KEY;
-  if (!KEY) throw new Error('BREVO_API_KEY is not set');
   const api = (path, init = {}) => fetch(`https://api.brevo.com/v3${path}`, {
     ...init, headers: { 'api-key': KEY, Accept: 'application/json', 'Content-Type': 'application/json', ...(init.headers ?? {}) },
   });

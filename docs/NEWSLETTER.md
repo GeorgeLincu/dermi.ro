@@ -54,7 +54,7 @@ Tested end to end on 2026-10-23: sign-up → confirmation e-mail → /newsletter
 |---|---|---|
 | Double opt-in e-mail | Brevo template **1** "DOI dermi.ro" (tag `optin`) | sent by Brevo on sign-up |
 | Welcome e-mail | Brevo template **2** "Bun venit dermi.ro" + a Brevo automation (trigger: contact added to list 3) | Brevo → Automations |
-| Monthly draft | `.github/workflows/newsletter-draft.yml` on the 1st at 07:00 UTC → `scripts/newsletter-draft.mjs` reads the live RSS, creates the draft "dermi.ro – <lună an>" with last month's articles, opens a GitHub issue (label `newsletter`) | needs repo secret `BREVO_API_KEY` |
+| Monthly draft | `.github/workflows/newsletter-draft.yml` on the 1st at 07:00 UTC → `scripts/newsletter-draft.mjs` reads the live RSS, creates the draft "dermi.ro – <lună an>" with last month's articles, opens a GitHub issue (label `newsletter`) | needs a **repository** secret `BREVO_API_KEY` (not an Environment secret); checks Brevo access every month |
 | Launch campaign | draft "Lansare dermi.ro" (campaign id 3), created by `scripts/brevo-setup-content.mjs` | Brevo → Campaigns |
 
 Nothing is ever sent to subscribers automatically except the confirmation and welcome e-mails.
@@ -63,3 +63,15 @@ Nothing is ever sent to subscribers automatically except the confirmation and we
   the consulting schedule (its `WEEK` table must match `src/data/locations.ts`). `--dry-run` writes HTML files.
 - Test the monthly draft without creating anything: `node scripts/newsletter-draft.mjs 2026-11 --dry-run`.
 - E-mail HTML lives in `scripts/lib/email-layout.mjs` (inline styles and tables — normal for e-mail clients).
+
+## Incident 2026-12-02: monthly draft failed
+
+1. The GitHub copy of the key had been saved as an Environment secret (`github-pages`), so the workflow got an
+   empty key. Fixed by George: repository secret; the old `github-pages` environment was deleted.
+2. Brevo then answered 401 "unrecognised IP address": Brevo → Settings → Security → *Blocking unauthorized IP
+   addresses* was activated for **API keys**. GitHub runners and Cloudflare Workers use changing IPs, so this must
+   stay **deactivated for API keys** (SMTP keys: irrelevant, the site doesn't use SMTP). Compensating controls:
+   key only in Worker/GitHub secrets, 2FA on the Brevo account, rotate the key if it is ever exposed.
+3. Prevention: `newsletter-draft.mjs` checks Brevo access every month before anything else; the hourly Site
+   monitor checks the key and the double opt-in template (active, tag `optin`).
+

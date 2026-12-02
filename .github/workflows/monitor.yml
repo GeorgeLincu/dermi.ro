@@ -21,6 +21,8 @@ jobs:
       - name: Check dermi.ro
         id: check
         shell: bash
+        env:
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
         run: |
           set -u
           SITE=https://dermi.ro
@@ -59,6 +61,20 @@ jobs:
             [ "$left" -ge 30 ] || fail+=("security.txt expires in $left days — update public/.well-known/security.txt")
           else
             fail+=("security.txt has no Expires field")
+          fi
+
+          # Newsletter: the Brevo key works (not blocked by Brevo's IP allowlist) and the double opt-in
+          # template is active with the "optin" tag — otherwise sign-ups on the site fail
+          if [ -z "${BREVO_API_KEY:-}" ]; then
+            fail+=("repository secret BREVO_API_KEY is missing (Settings → Secrets and variables → Actions)")
+          else
+            b=$(curl -s -o brevo.json -w '%{http_code}' --max-time 20 -H "api-key: $BREVO_API_KEY" https://api.brevo.com/v3/smtp/templates/1)
+            if [ "$b" != 200 ]; then
+              fail+=("Brevo API rejected the key (HTTP $b: $(jq -r '.message // empty' brevo.json | cut -c1-120)) — sign-ups fail; check Brevo → Security → Authorised IPs")
+            elif [ "$(jq -r '.isActive' brevo.json)" != true ] || [ "$(jq -r '.tag' brevo.json)" != optin ]; then
+              fail+=("Brevo double opt-in template 1 is inactive or lost its \"optin\" tag — sign-ups fail")
+            fi
+            rm -f brevo.json
           fi
 
           # TLS certificate must be valid for at least 14 more days
