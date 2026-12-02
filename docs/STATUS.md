@@ -107,7 +107,7 @@ branch protection on main, delete-branch-on-merge; GitHub Pages disabled.
 |---|---|---|---|
 | GitHub fine-grained token `dermi-vault` (Contents R/W on dermi.ro) | Worker secret `GITHUB_TOKEN`; local `.secrets/dermi-publishing-token.txt` | never | vault can't save/publish articles |
 | Cloudflare API token (admin work by Claude) | local `.secrets/cloudflare-token.txt` | never | site keeps running; no API changes |
-| Brevo API key | Worker secret `BREVO_API_KEY`, GitHub secret `BREVO_API_KEY`, local `.secrets/brevo-api-key.txt` | never (until deleted) | sign-ups fail; no monthly drafts |
+| Brevo API key | Worker secret `BREVO_API_KEY`, GitHub **repository** secret `BREVO_API_KEY` (checked hourly by the Site monitor), local `.secrets/brevo-api-key.txt` | never (until deleted) | sign-ups fail; no monthly drafts |
 | `SHARE_SECRET` | Worker secret; local `.secrets/dermi-share-secret.txt` | never | rotating it invalidates existing share links |
 | Workers Builds token | Cloudflare (auto-created) | — | **never delete it**: every deploy fails |
 | `/.well-known/security.txt` `Expires` | `public/.well-known/security.txt` | 2027-09-30 | the monitor warns 30 days before |
